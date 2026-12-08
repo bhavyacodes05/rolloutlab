@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RolloutLab | Canary control room</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true">↗</span> RolloutLab</a>
+    <span class="local"><i></i> LOCAL SIMULATOR</span>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <p class="eyebrow">RELEASE ENGINEERING / 01</p>
+      <h1 id="title">Would you ship it?</h1>
+      <p>Give a new release a slice of traffic. Watch the evidence decide whether it advances, waits, or rolls back.</p>
+    </section>
+    <section class="dashboard" aria-label="Canary simulator">
+      <form id="controls" class="panel controls">
+        <span class="eyebrow">01 / CONFIGURE</span>
+        <h2>Flight settings</h2>
+        <label for="scenario">Scenario</label>
+        <select id="scenario" name="scenario">
+          <option value="healthy">Healthy release</option>
+          <option value="errors">Error spike at 25%</option>
+          <option value="slow">Latency spike at 50%</option>
+          <option value="sparse">Sparse traffic at 5%</option>
+        </select>
+        <fieldset>
+          <legend>Guardrails</legend>
+          <label for="samples">Min. requests per cohort</label>
+          <input id="samples" type="number" min="10" max="1000" step="1" value="100" required>
+          <label for="errors">Max. canary errors (%)</label>
+          <input id="errors" type="number" min="0.5" max="10" step="0.1" value="2" required>
+          <label for="ratio">Max. canary / stable p95 ratio</label>
+          <input id="ratio" type="number" min="1" max="3" step="0.05" value="1.4" required>
+        </fieldset>
+        <button id="launch">Run rollout <span aria-hidden="true">→</span></button>
+        <div id="request-error" role="alert" hidden></div>
+        <p class="hint">Seeded observations repeat when you rerun the same scenario. No actual traffic or cloud resources are touched.</p>
+      </form>
+      <section class="panel results">
+        <span class="eyebrow">02 / OBSERVE</span>
+        <h2>Release timeline</h2>
+        <div id="result" class="result idle" role="status" aria-atomic="true">
+          <div><strong id="result-title">Ready to run</strong><span id="result-detail">Choose a scenario and run the simulation.</span></div>
+          <div class="traffic"><strong id="weight">—</strong><span>CANARY TRAFFIC</span></div>
+        </div>
+        <p class="timeline-note">Four sampled stages, followed by promotion only if all four pass.</p>
+        <ol class="stages" id="stages" aria-label="Traffic stages"></ol>
+        <section id="evidence" class="evidence" aria-labelledby="evidence-title" hidden>
+          <div class="evidence-head">
+            <div><span class="eyebrow">03 / INVESTIGATE</span><h3 id="evidence-title">Cohort comparison</h3></div>
+            <div class="chart-toggle" role="group" aria-label="Chart metric">
+              <button type="button" id="chart-latency" aria-pressed="true">p95 latency</button>
+              <button type="button" id="chart-error" aria-pressed="false">Error rate</button>
+            </div>
+          </div>
+          <div id="cohort-chart"></div>
+          <ul class="chart-legend" aria-label="Chart key"><li><i></i> Canary</li><li><i></i> Stable</li><li><i></i> Guardrail</li></ul>
+          <div class="stage-details" aria-live="polite">
+            <h4 id="stage-title"></h4>
+            <p id="stage-explanation" class="hint"></p>
+            <dl id="stage-guards" class="guards"></dl>
+          </div>
+        </section>
+        <section class="compare-panel" aria-labelledby="compare-title">
+          <div><h3 id="compare-title">Policy replay</h3><p id="compare-description" class="hint">Run a scenario, pin it, then change a guardrail and rerun. The synthetic observations stay the same.</p></div>
+          <button id="pin-run" class="quiet" type="button" disabled>Pin this run</button>
+          <div id="comparison" class="comparison" role="status" hidden></div>
+        </section>
+        <div class="table-wrap" tabindex="0" aria-label="Scrollable stage measurements">
+          <table>
+            <caption>Stage measurements</caption>
+            <thead><tr><th scope="col">Traffic</th><th scope="col">Requests <small>C / S</small></th><th scope="col">Errors <small>C / S</small></th><th scope="col">p95 <small>C / S</small></th><th scope="col">Gate</th></tr></thead>
+            <tbody id="measurements"><tr><td colspan="5">Measurements appear after a run.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="hint">C = canary. S = stable. p95 is the latency at or below which 95% of requests finish.</p>
+      </section>
+    </section>
+    <section class="rules" aria-label="What each decision means">
+      <article><span>↗</span><strong>Promote</strong><p>All measured stages passed. Switch to the candidate.</p></article>
+      <article><span>↶</span><strong>Rollback</strong><p>A guardrail failed. Send all traffic back to stable.</p></article>
+      <article><span>Ⅱ</span><strong>Pause</strong><p>There isn’t enough evidence. Hold at the current weight.</p></article>
+    </section>
+    <footer>Synthetic data only. This simulator does not deploy anything.</footer>
+  </main>
+</body>
+</html>
