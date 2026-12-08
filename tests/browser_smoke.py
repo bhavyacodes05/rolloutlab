@@ -10,7 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import Handler, ThreadingHTTPServer
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    if "--vercel" in sys.argv:
+        from vercel_preview import VercelPreviewHandler
+        request_handler = VercelPreviewHandler
+    else:
+        request_handler = Handler
+    with ThreadingHTTPServer(("127.0.0.1", 0), request_handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

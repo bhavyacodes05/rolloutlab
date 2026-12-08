@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "static",
+  "functions": {
+    "api/simulate.py": {
+      "includeFiles": "app.py",
+      "excludeFiles": "{docs/**,static/**,tests/**}"
+    }
+  }
+}

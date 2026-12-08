@@ -76,3 +76,28 @@ class HTTPTests(unittest.TestCase):
             with caught.exception as error:
                 self.assertEqual(error.code, 400)
                 self.assertIn("error", json.load(error))
+
+
+class VercelRouteTests(HTTPTests):
+    @classmethod
+    def setUpClass(cls):
+        from vercel_preview import VercelPreviewHandler
+
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), VercelPreviewHandler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+
+    def test_function_is_post_only(self):
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(self.base + "/api/simulate", timeout=5)
+        with caught.exception as error:
+            self.assertEqual(error.code, 405)
+            self.assertEqual(error.headers["Allow"], "POST")
+
+    def test_repository_files_are_not_served(self):
+        for path in ("/app.py", "/api/simulate.py", "/vercel.json"):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as caught:
+                urlopen(self.base + path, timeout=5)
+            with caught.exception as error:
+                self.assertEqual(error.code, 404)

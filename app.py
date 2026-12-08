@@ -90,32 +90,22 @@ def simulate(scenario: str, policy: Policy = Policy()):
     return dict(scenario=scenario, policy=asdict(policy), outcome="promote", final_weight=100, timeline=timeline)
 
 
-class Handler(BaseHTTPRequestHandler):
-    static = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-              "/app.js": ("app.js", "text/javascript")}
+class SimulationHandler(BaseHTTPRequestHandler):
+    """Shared HTTP behavior for the local server and the Vercel function."""
 
-    def respond(self, status, value, mime="application/json"):
+    def respond(self, status, value, mime="application/json", headers=None):
         content = value if isinstance(value, bytes) else json.dumps(value).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", f"{mime}; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(content)
 
-    def do_GET(self):
-        if self.path in self.static:
-            fn, mime = self.static[self.path]
-            self.respond(HTTPStatus.OK, (ROOT / "static" / fn).read_bytes(), mime)
-        elif self.path == "/health":
-            self.respond(HTTPStatus.OK, {"status": "ok"})
-        else:
-            self.respond(HTTPStatus.NOT_FOUND, {"error": "Not found."})
-
-    def do_POST(self):
-        if self.path != "/api/simulate":
-            return self.respond(HTTPStatus.NOT_FOUND, {"error": "Not found."})
+    def simulate_post(self):
         try:
             n = int(self.headers.get("Content-Length", "0"))
             if self.headers.get_content_type() != "application/json" or not 1 <= n <= 4096:
@@ -133,6 +123,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+
+class Handler(SimulationHandler):
+    """Local loopback server: static UI and simulation share one origin."""
+
+    static = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+              "/app.js": ("app.js", "text/javascript")}
+
+    def do_GET(self):
+        if self.path in self.static:
+            fn, mime = self.static[self.path]
+            self.respond(HTTPStatus.OK, (ROOT / "static" / fn).read_bytes(), mime)
+        elif self.path == "/health":
+            self.respond(HTTPStatus.OK, {"status": "ok"})
+        else:
+            self.respond(HTTPStatus.NOT_FOUND, {"error": "Not found."})
+
+    def do_POST(self):
+        if self.path != "/api/simulate":
+            return self.respond(HTTPStatus.NOT_FOUND, {"error": "Not found."})
+        self.simulate_post()
 
 
 def main():
